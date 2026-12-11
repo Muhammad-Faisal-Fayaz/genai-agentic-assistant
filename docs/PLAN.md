@@ -23,7 +23,7 @@ Vercel like DocuAsk.
 
 ## Day by day
 
-### Day 1 — Agent loop + tool registry (today)
+### Day 1 — Agent loop + tool registry ✅
 - `src/config.py` — paths, `MAX_ATTEMPTS = 3`, `MAX_STEPS = 10`
 - `src/tools.py` — `ToolRegistry` (register / call / list) plus four
   built-in tools that work fully offline: calculator, keyword search,
@@ -35,13 +35,16 @@ Vercel like DocuAsk.
 - Demo: three sample tasks that run end to end offline
   (`python demo.py`)
 
-### Day 2 — MCP tools + memory
+### Day 2 — MCP tools + memory ✅ (today)
 - Expose the tools through an MCP server, reusing Project 1's
   `mcp_server.py` pattern, so Claude / Cursor can call the agent's
-  tools
-- Memory: the agent remembers notes and past tasks across runs
-- Replace the keyword search with DocuAsk-style retrieval
-  (embeddings + ChromaDB) over the same `data/` documents
+  tools — done: `src/mcp_server.py` + `mcp_config.example.json`
+- Memory: the agent remembers notes and past tasks across runs —
+  done: `src/memory.py`, JSON in `data/memory.json` (gitignored)
+- Better search over the same `data/` documents — done as TF-IDF
+  ranking (`src/retrieval.py`), standard library only. Honestly not
+  embeddings + ChromaDB: Project 1 already does that, and TF-IDF
+  keeps this project light and offline. See `docs/DAY2.md`.
 
 ### Day 3 — Web UI
 - A small web page: type a task, watch each step appear live in the

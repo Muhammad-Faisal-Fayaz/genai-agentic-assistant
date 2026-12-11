@@ -11,19 +11,21 @@ Tools validate their inputs first and never raise on bad input — they
 return ``success=False`` instead, so the agent can see the failure,
 retry, and report it honestly.
 
-All four built-in tools work fully offline with no API key.
+All five built-in tools work fully offline with no API key.
+(Day 2 upgraded search to TF-IDF ranking and added the memory tool.)
 """
 
 from __future__ import annotations
 
 import ast
 import operator
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
 from src import config
+from src.memory import Memory
+from src.retrieval import search_documents, tokenize
 
 
 @dataclass
@@ -179,12 +181,14 @@ def calculator(expression: str) -> ToolResult:
 
 
 def search(query: str, top_k: int = 3) -> ToolResult:
-    """Keyword search over the small sample documents in ``data/``.
+    """TF-IDF search over the documents in ``data/`` (Day 2).
 
-    Scores each line by how many of the query words it contains, and
-    returns the best matching lines with their file and line number.
-    This is the offline stand-in for Project 1's RAG retrieval — Day 2
-    plugs the real DocuAsk-style search in here.
+    Ranks each document line by TF-IDF cosine similarity (see
+    ``src/retrieval.py``): rare matching words count far more than
+    common ones, so the line that answers the question wins. This is
+    the light, offline, standard-library cousin of Project 1's
+    DocuAsk retrieval — honestly TF-IDF, not embeddings/ChromaDB.
+    Returns the best lines with file, line number, text and score.
     """
     if not isinstance(query, str) or not query.strip():
         return ToolResult(success=False,
@@ -193,33 +197,12 @@ def search(query: str, top_k: int = 3) -> ToolResult:
         return ToolResult(success=False,
                           error="search 'top_k' must be a whole number "
                                 "between 1 and 10.")
-    words = {w.lower() for w in re.findall(r"[a-z0-9]+", query.lower())}
-    if not words:
+    if not tokenize(query):
         return ToolResult(success=False,
                           error="search query has no searchable words.")
-    hits: list[dict[str, Any]] = []
-    docs = sorted(p for p in config.DATA_DIR.glob("*.md")
-                  if p.name != "notes.md")
-    docs += sorted(config.DATA_DIR.glob("*.txt"))
-    for path in docs:
-        try:
-            lines = path.read_text(encoding="utf-8").splitlines()
-        except OSError as exc:
-            continue
-        for lineno, line in enumerate(lines, start=1):
-            line_words = set(re.findall(r"[a-z0-9]+", line.lower()))
-            matched = words & line_words
-            if matched:
-                hits.append({
-                    "file": path.name,
-                    "line": lineno,
-                    "text": line.strip(),
-                    "score": round(len(matched) / len(words), 2),
-                })
-    hits.sort(key=lambda h: (-h["score"], h["file"], h["line"]))
     return ToolResult(success=True,
                       output={"query": query.strip(),
-                              "matches": hits[:top_k]})
+                              "matches": search_documents(query, top_k)})
 
 
 def notes(action: str, text: str = "") -> ToolResult:
@@ -284,8 +267,35 @@ def file_reader(path: str) -> ToolResult:
                       output={"file": target.name, "content": content})
 
 
+
+def memory(action: str, text: str = "", query: str = "") -> ToolResult:
+    """The agent's persistent memory (Day 2, ``data/memory.json``).
+
+    - ``action="remember"`` with ``text`` — save a fact for later runs.
+    - ``action="recall"`` with optional ``query`` — find remembered
+      notes and past tasks (empty query returns everything).
+    - ``action="past_tasks"`` — the most recent tasks, newest first.
+    """
+    store = Memory()
+    if action == "remember":
+        try:
+            entry = store.remember_note(text)
+        except ValueError as exc:
+            return ToolResult(success=False, error=str(exc))
+        return ToolResult(success=True,
+                          output=f"Remembered: {entry['text']}")
+    if action == "recall":
+        return ToolResult(success=True, output=store.recall(query))
+    if action == "past_tasks":
+        return ToolResult(success=True,
+                          output={"tasks": store.past_tasks()})
+    return ToolResult(success=False,
+                      error="memory 'action' must be 'remember', "
+                            "'recall' or 'past_tasks'.")
+
+
 def default_registry() -> ToolRegistry:
-    """A registry with all four built-in tools registered."""
+    """A registry with all five built-in tools registered."""
     registry = ToolRegistry()
     registry.register(
         "calculator",
@@ -293,14 +303,20 @@ def default_registry() -> ToolRegistry:
         calculator)
     registry.register(
         "search",
-        "Keyword-search the sample documents in data/ and return the "
-        "best matching lines.",
+        "TF-IDF search the documents in data/ and return the "
+        "best matching lines, ranked by relevance.",
         search)
     registry.register(
         "notes",
         "Read the notes file, or append one line to it "
         "(action='read' or 'write').",
         notes)
+    registry.register(
+        "memory",
+        "Persistent memory across runs: action='remember' saves a "
+        "fact, 'recall' finds remembered notes/past tasks, "
+        "'past_tasks' lists recent tasks.",
+        memory)
     registry.register(
         "file_reader",
         "Read a text file inside data/ (paths outside data/ are refused).",

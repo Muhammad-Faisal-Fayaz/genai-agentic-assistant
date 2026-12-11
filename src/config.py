@@ -1,8 +1,8 @@
 """Configuration for the agentic assistant.
 
-Day 1: paths and agent-loop settings. Later days add the MCP server
-settings (Day 2), the web UI settings (Day 3) and the deployment
-settings (Day 4).
+Day 1: paths and agent-loop settings. Day 2 adds the memory file
+and MCP server name. Later days add the web UI settings (Day 3) and
+the deployment settings (Day 4).
 """
 
 from pathlib import Path
@@ -12,6 +12,13 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 DATA_DIR = PROJECT_ROOT / "data"
 NOTES_FILE = DATA_DIR / "notes.md"
+
+# Day 2 memory: remembered notes + past tasks, as JSON. Local working
+# data (gitignored); data/memory.template.json shows its shape.
+MEMORY_FILE = DATA_DIR / "memory.json"
+
+# Day 2 MCP server name, as MCP clients (Claude, Cursor, ...) see it.
+MCP_SERVER_NAME = "genai-agentic-assistant"
 
 # Agent loop (Day 1): how many times the agent may retry a failed plan
 # before it gives up and says so honestly.

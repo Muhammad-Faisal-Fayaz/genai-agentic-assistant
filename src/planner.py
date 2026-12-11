@@ -16,7 +16,9 @@ How a task becomes a plan
    the expression; if it does not (``"add up the costs in my notes"``)
    the expression is the placeholder ``"$numbers_from_last_step"`` and
    the agent fills it in from the previous tool's output at run time.
-5. "save" / "write ... to notes" / "note down" -> save a line to notes.
+5. "remember ..." -> save a fact to persistent memory; "what do you
+   remember" / "past tasks" / "recall" -> read it back (Day 2).
+6. "save" / "write ... to notes" / "note down" -> save a line to notes.
    When the task is a calculation that should be saved, the saved line
    is the placeholder ``"$result_from_last_step"`` and the agent fills
    it in from the calculator's answer.
@@ -92,6 +94,27 @@ def plan(task: str) -> Plan:
     task = task.strip()
     lower = task.lower()
     steps: list[PlanStep] = []
+
+    # 0. Memory (Day 2) — checked first, because "remember ..." and
+    # "what do you remember" should never fall through to search/save.
+    if lower.startswith(("remember ", "remember that ")):
+        text = re.sub(r"^remember\s+(that\s+)?", "", task,
+                      flags=re.IGNORECASE).strip(" .")
+        return Plan(task=task, steps=[PlanStep(
+            tool="memory", args={"action": "remember", "text": text},
+            reason=f"Save '{text}' to persistent memory.")])
+    if ("past tasks" in lower or "previous tasks" in lower
+            or "what did i ask" in lower):
+        return Plan(task=task, steps=[PlanStep(
+            tool="memory", args={"action": "past_tasks"},
+            reason="List the tasks remembered from earlier runs.")])
+    if "remember" in lower or "recall" in lower:
+        query = re.sub(r".*\b(?:remember|recall)\b\s*(?:about\s+)?",
+                       "", lower).strip(" ?.")
+        return Plan(task=task, steps=[PlanStep(
+            tool="memory",
+            args={"action": "recall", "query": query},
+            reason="Recall matching notes and past tasks from memory.")])
 
     # 1. A named file is read first — later steps may need its content.
     file_match = _FILE_RE.search(lower)

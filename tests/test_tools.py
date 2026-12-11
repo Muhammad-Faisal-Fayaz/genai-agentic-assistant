@@ -18,7 +18,7 @@ def registry():
 
 def test_register_and_list(registry):
     names = {t["name"] for t in registry.list_tools()}
-    assert names == {"calculator", "search", "notes", "file_reader"}
+    assert names == {"calculator", "search", "notes", "file_reader", "memory"}
 
 
 def test_register_custom_tool():

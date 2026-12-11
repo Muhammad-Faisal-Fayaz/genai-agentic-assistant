@@ -36,6 +36,7 @@ from src.planner import (
     PlanStep,
     plan,
 )
+from src.memory import Memory
 from src.tools import ToolRegistry, ToolResult, default_registry
 
 
@@ -78,8 +79,12 @@ class Agent:
     """Plans a task, acts with tools, checks each result, retries on failure."""
 
     def __init__(self, registry: ToolRegistry | None = None,
-                 max_attempts: int = config.MAX_ATTEMPTS) -> None:
+                 max_attempts: int = config.MAX_ATTEMPTS,
+                 memory: Memory | None = None) -> None:
         self.registry = registry or default_registry()
+        # Day 2: every finished task is recorded in persistent memory,
+        # so a later run can recall it. Tests inject a throwaway one.
+        self.memory = memory if memory is not None else Memory()
         if max_attempts < 1:
             raise ValueError("max_attempts must be at least 1")
         self.max_attempts = max_attempts
@@ -185,19 +190,33 @@ class Agent:
                     failed = True
                     break
             if not failed:
-                return AgentResult(
+                return self._finish(AgentResult(
                     task=task, success=True,
                     answer=self._make_answer(the_plan, last_output),
-                    attempts_used=attempts_used, trace=trace)
+                    attempts_used=attempts_used, trace=trace))
 
         # All attempts used up — report the failure honestly.
         last_error = trace[-1].error if trace else "no steps ran"
-        return AgentResult(
+        return self._finish(AgentResult(
             task=task, success=False,
             answer=(f"I could not finish this task after "
                     f"{self.max_attempts} attempts. Last problem: "
                     f"{last_error}"),
-            attempts_used=attempts_used, trace=trace)
+            attempts_used=attempts_used, trace=trace))
+
+    def _finish(self, result: AgentResult) -> AgentResult:
+        """Record the finished task in memory, then return it.
+
+        A memory write must never crash the agent or change its
+        answer, so failures here are swallowed.
+        """
+        try:
+            self.memory.record_task(result.task, success=result.success,
+                                    answer=result.answer,
+                                    attempts=result.attempts_used)
+        except Exception:
+            pass
+        return result
 
     @staticmethod
     def _make_answer(the_plan, last_output: Any) -> str:
@@ -207,6 +226,25 @@ class Agent:
                     f"{last_output['result']}.")
         if isinstance(last_output, str) and last_output.startswith("Saved"):
             return f"Done. {last_output}"
+        if isinstance(last_output, dict) and "notes" in last_output \
+                and "tasks" in last_output:
+            lines = [f"- Note: {n['text']}"
+                     for n in last_output["notes"]]
+            lines += [f"- Past task: {t['task']} "
+                      f"({'SUCCESS' if t['success'] else 'FAILED'})"
+                      for t in last_output["tasks"]]
+            if not lines:
+                return "Done. I do not remember anything about that yet."
+            return "Done. Here is what I remember:\n" + "\n".join(lines)
+        if isinstance(last_output, dict) and "tasks" in last_output:
+            tasks = last_output["tasks"]
+            if not tasks:
+                return "Done. I have no past tasks in memory yet."
+            lines = [f"- {t['task']} "
+                      f"({'SUCCESS' if t['success'] else 'FAILED'}, "
+                      f"{t['attempts']} attempt(s))"
+                      for t in tasks]
+            return "Done. Your past tasks:\n" + "\n".join(lines)
         if isinstance(last_output, dict) and "matches" in last_output:
             matches = last_output["matches"]
             if not matches:

@@ -13,6 +13,7 @@ data/uploads/
 
 # Notes output is local working data (the template is the source).
 data/notes.md
+data/memory.json
 
 # OS / editor
 .DS_Store
