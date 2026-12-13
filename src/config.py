@@ -1,8 +1,8 @@
 """Configuration for the agentic assistant.
 
 Day 1: paths and agent-loop settings. Day 2 adds the memory file
-and MCP server name. Later days add the web UI settings (Day 3) and
-the deployment settings (Day 4).
+and MCP server name. Day 3 adds the web UI host/port. Day 4 adds
+the deployment settings.
 """
 
 from pathlib import Path
@@ -19,6 +19,11 @@ MEMORY_FILE = DATA_DIR / "memory.json"
 
 # Day 2 MCP server name, as MCP clients (Claude, Cursor, ...) see it.
 MCP_SERVER_NAME = "genai-agentic-assistant"
+
+# Day 3 web UI: localhost by default (the PORT environment variable
+# overrides the port, which is how most hosts assign one).
+WEB_HOST = "127.0.0.1"
+WEB_PORT = 8000
 
 # Agent loop (Day 1): how many times the agent may retry a failed plan
 # before it gives up and says so honestly.

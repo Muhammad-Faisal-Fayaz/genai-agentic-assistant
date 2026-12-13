@@ -35,7 +35,7 @@ Vercel like DocuAsk.
 - Demo: three sample tasks that run end to end offline
   (`python demo.py`)
 
-### Day 2 — MCP tools + memory ✅ (today)
+### Day 2 — MCP tools + memory ✅
 - Expose the tools through an MCP server, reusing Project 1's
   `mcp_server.py` pattern, so Claude / Cursor can call the agent's
   tools — done: `src/mcp_server.py` + `mcp_config.example.json`
@@ -46,10 +46,13 @@ Vercel like DocuAsk.
   embeddings + ChromaDB: Project 1 already does that, and TF-IDF
   keeps this project light and offline. See `docs/DAY2.md`.
 
-### Day 3 — Web UI
+### Day 3 — Web UI ✅ (today)
 - A small web page: type a task, watch each step appear live in the
-  trace as the agent works, see the final answer
-- Same company-style product UI as DocuAsk
+  trace as the agent works, see the final answer — done:
+  `src/web_ui.py`, Server-Sent Events fed by an `on_step` callback
+  in the agent loop, standard library only
+- Same company-style product UI as DocuAsk — done: dark page with
+  example-task chips and a tools panel. See `docs/DAY3.md`.
 
 ### Day 4 — Tests, evals and deploy
 - More tests and a small eval set (golden tasks with expected

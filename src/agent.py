@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -156,8 +157,16 @@ class Agent:
 
     # -- the loop ----------------------------------------------------------
 
-    def run(self, task: str) -> AgentResult:
-        """Run one task through plan -> act -> check -> retry."""
+    def run(self, task: str,
+            on_step: Callable[[StepTrace], None] | None = None,
+            ) -> AgentResult:
+        """Run one task through plan -> act -> check -> retry.
+
+        ``on_step`` (Day 3) is called with each :class:`StepTrace`
+        the moment that step finishes, so the web UI can stream the
+        trace live instead of waiting for the whole task. A broken
+        callback never changes the result.
+        """
         the_plan = plan(task)
         trace: list[StepTrace] = []
         last_output: Any = None
@@ -176,11 +185,17 @@ class Agent:
                     args = dict(step.args)
                 else:
                     result = self.registry.call(step.tool, **args)
-                trace.append(StepTrace(
+                entry = StepTrace(
                     attempt=attempt, step_index=step_index,
                     tool=step.tool, args=args,
                     output=result.output, error=result.error,
-                    passed=bool(result)))
+                    passed=bool(result))
+                trace.append(entry)
+                if on_step is not None:
+                    try:
+                        on_step(entry)
+                    except Exception:
+                        pass  # a watcher must never break the agent
                 if result.success:
                     last_output = result.output
                     step_index += 1

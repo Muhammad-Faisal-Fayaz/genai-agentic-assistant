@@ -1,4 +1,4 @@
-"""Package for the agentic assistant (Project 2, Day 2)."""
+"""Package for the agentic assistant (Project 2, Day 3)."""
 
 from src.agent import Agent, AgentResult, StepTrace
 from src.memory import Memory
